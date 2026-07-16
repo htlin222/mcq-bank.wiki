@@ -49,6 +49,9 @@
 | 前端(Pages, React+Vite) ↔ 後端(Worker, Hono) | UI 與 `/api·/img·/pdf` 分離,dev 靠 Vite proxy 注入 `X-Dev-Email` | 前後端可各自部署;本地開發不需真 Access |
 | `config.toml`(單一事實來源) | 收攏所有 per-fork 識別字(slug、host、資源名、admin email) | 把「哪個 fork」這件事從程式碼裡抽出,換科別讀書會 15 分鐘開新站 |
 | R2 proxy 邊界 | 上傳 `POST /api/upload` → UUID key;讀取 `GET /img/:key` | bucket 不公開,讓儲存層與 Zero Trust 邊界對齊,URL 外洩也拿不到內容 |
+| answer challenge / 官方答案 | 社群對官方答案提異議、投票升級,與 importer 分權 | 內聚在自己的表與流程;importer 被明令「never clobber community-revised answers」以免踩過邊界 |
+
+書提醒:元件邊界畫錯的代價,往往要到「一次小改動害你得同時動很多塊」時才浮現。本專案的 importer 曾無條件 upsert、把 challenge 升級的答案蓋回 CSV——那正是**耦合過緊**的教訓,修法(見 [技術債](Tech-Debt) 償還紀錄)本質就是重新劃清 importer 與 challenge 的邊界。
 
 ### c) 架構風格
 
@@ -67,6 +70,9 @@
 | **認證用 Zero Trust,app 內零 auth code** | 零 auth 程式碼、零 session/密碼漏洞面、免維護登入 | 綁死 Cloudflare Access、受 50 seats 上限、脫離 CF 生態要重做 |
 | **詳解存 TipTap/ProseMirror JSON,不存 HTML** | 零 XSS(唯讀渲染不用 `dangerouslySetInnerHTML`)、可平移 Yjs、可結構化查 mention | 不能直接當 HTML 用,需 renderer;匯出/SEO 較費工 |
 | **共編用 pessimistic lock,刻意不用 CRDT** | 零額外成本(不需 Durable Objects/付費)、實作簡單 | 有殭屍鎖(最長 5 分鐘)、非真即時,規模再大會痛 |
+| **per-fork 設定收攏進 `config.toml` 單一事實來源** | 換科別讀書會 15 分鐘開新站、程式碼零硬編 slug/資源名 | `config.toml`/`wrangler.toml`/`.env` 三檔 gitignored,需靠 `.example` 模板維持一致 |
+
+寫 ADR 的紀律很簡單:**Consequences 那一格若只寫得出好處,代表你還沒真的想清楚**。上表每一列都逼自己寫出「賠上的」,這正是本 repo 決策不會事後後悔的原因。
 
 ## 兩條定律
 
