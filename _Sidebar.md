@@ -6,6 +6,7 @@
 - [路線圖](Roadmap)
 - [開發計畫](Plan)
 - [技術債](Tech-Debt)
+- [Head First 架構觀](Head-First-Software-Architecture)
 
 ---
 
