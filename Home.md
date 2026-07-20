@@ -14,6 +14,7 @@
 | [維運手冊 Maintenance](Maintenance) | 本地開發、部署、資料庫遷移、題庫匯入、名單同步、除錯 |
 | [路線圖 Roadmap](Roadmap) | 短中長期方向與已保留的升級路徑 |
 | [開發計畫 Plan](Plan) | 進行中 / 已完成的工作項目與設計文件索引 |
+| [踩過的坑 Gotchas](Gotchas) | 真實踩過的陷阱：症狀 → 成因 → 修法 |
 | [技術債 Tech Debt](Tech-Debt) | 已知的債務清單、風險與償還建議 |
 
 ## 快速指令備忘

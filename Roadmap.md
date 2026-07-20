@@ -12,7 +12,14 @@
 
 - **年度換版**：exam date、roster、新一年題目匯入的 fork 流程文件化——這個 codebase 已泛用化（config.toml 驅動），目標是任何科別讀書會 15 分鐘內能開新站。
 - **K 型題（組合題）資料修復**：importer 曾把 K-type 題壓平，113 已修，但只有 110/111/113 有 docx ground truth——其餘年份需要另找來源核對。
-- **測試基礎建設**：目前沒有測試 runner（`pnpm test` 有 script 但無實質測試），至少為 importer 驗證規則、challenge 升級邏輯、lock 流程加 unit tests。詳見 [Tech Debt](Tech-Debt)。
+- **元件層測試**：純函式測試已於 07-20 補齊（287 worker + 79 frontend），但 React 元件與 effect 生命週期仍無測試——當天最貴的兩個 bug 正好都在這一層，且發生時測試全綠。優先補 `AnnotatableContent` 與 `Exam.tsx`。詳見 [Tech Debt](Tech-Debt)。
+- **部署流程收斂**：CI path gate 會讓混合推送兩邊都跳過卻回報 success，目前靠人記得手動部署——應改成明確 fail 或循序部署。
+
+## 已完成（原列於此，2026-07 落地）
+
+- **作答資料細粒度**：`attempts` 事件表成為唯一真相來源，撐起每題計時、配速報告與選項分布統計。
+- **自訂測驗產生器**：狀態 × 範圍 × 題數 × 計時/tutor 的組卷畫面，沿用既有 exam session 機制。
+- **PWA 離線閱讀**：可安裝、通勤可讀；離線作答佇列刻意不做（重送會污染 `attempts`）。
 
 ## 長期（保留的升級路徑，未承諾）
 

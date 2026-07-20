@@ -5,6 +5,7 @@
 - [維運手冊](Maintenance)
 - [路線圖](Roadmap)
 - [開發計畫](Plan)
+- [踩過的坑](Gotchas)
 - [技術債](Tech-Debt)
 - [Head First 架構觀](Head-First-Software-Architecture)
 
