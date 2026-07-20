@@ -88,7 +88,21 @@ git cherry main feat/x        # 前綴 + 的才是「內容不在 main」
 
 ---
 
-## 六、D1 的綁定參數有上限
+## 六、看起來沒保存，其實是保存了但沒接線
+
+**症狀**：自動挖空的空格重新整理就消失，得再按一次按鈕——看起來像「這功能不會保存」。
+
+**成因**：關鍵詞其實一直存在 D1（`explanation_cloze` 全站共用、`note_cloze` 每人一份）。缺的是**「這位讀者在這題開過自動挖空」這個事實沒有被記錄**，所以重新載入後前端狀態歸零。更糟的是，當時再按一次會**重新花一次 Workers AI 額度**去算出一模一樣的結果。
+
+**修法**：記住開關（每題 × 每區塊），並新增 `cached_only=1` 讀取模式——只讀快取、絕不呼叫 AI。快取真的失效時（筆記被改、prompt 版本變動）就乾淨地回未挖空狀態，而不是偷偷再算一次。
+
+**刻意沒選的簡單解**：「伺服器有詞就還原」。那是錯的——`explanation_cloze` 是每份詳解版本一列、**全站共用**，所以別人按過自我測驗之後，你一打開詳解就被挖了一堆空，而你根本沒要求。要記的是「**你**開過」，不是「有人算過」。
+
+**推論**：使用者說「這個不會保存」時，先確認到底是哪一層沒保存。資料層、狀態層、還原路徑是三件事，缺任何一件症狀都一樣，但修法完全不同。
+
+---
+
+## 七、D1 的綁定參數有上限
 
 **症狀**：匯出 200 題時 `D1_ERROR: too many SQL variables`。
 
@@ -100,7 +114,7 @@ git cherry main feat/x        # 前綴 + 的才是「內容不在 main」
 
 ---
 
-## 七、Cloudflare Access 的 302 會被 fetch 跟隨，而且 `res.ok === true`
+## 八、Cloudflare Access 的 302 會被 fetch 跟隨，而且 `res.ok === true`
 
 **症狀**：session 過期後，API 回應變成 Access 登入頁的 HTML，卻被當成成功資料處理。
 
@@ -133,7 +147,7 @@ sequenceDiagram
 
 ---
 
-## 八、Access bypass 是精確路徑，不是前綴萬用
+## 九、Access bypass 是精確路徑，不是前綴萬用
 
 **症狀**：PWA 裝不起來；SW 更新因 MIME 錯誤永久失敗。
 
@@ -145,7 +159,7 @@ sequenceDiagram
 
 ---
 
-## 九、worktree 拿不到被 gitignore 的設定檔
+## 十、worktree 拿不到被 gitignore 的設定檔
 
 **症狀**：在新 worktree 裡 `pnpm build` 直接壞。
 
@@ -162,7 +176,7 @@ pnpm install && (cd frontend && pnpm install)
 
 ---
 
-## 十、平行開發必須先把 migration 編號分配死
+## 十一、平行開發必須先把 migration 編號分配死
 
 **症狀**：六份獨立寫成的實作計畫，全部聲稱要用 `0023`。
 
@@ -172,7 +186,7 @@ pnpm install && (cd frontend && pnpm install)
 
 ---
 
-## 十一、同名 route 會靜默覆蓋
+## 十二、同名 route 會靜默覆蓋
 
 **症狀**：（未發生，合併前攔下）兩個功能各自註冊 `GET /api/review/pacing`。
 
@@ -182,7 +196,7 @@ pnpm install && (cd frontend && pnpm install)
 
 ---
 
-## 十二、測試全綠不代表功能會動
+## 十三、測試全綠不代表功能會動
 
 貫穿當天的教訓。287 個 worker 測試 + 79 個前端測試全過、`tsc` 零錯誤、build 乾淨 —— 而同時：自動挖空在正式站完全壞掉、個人筆記的畫記 popup 消失、PWA 的重新載入按鈕沒反應。
 
@@ -201,7 +215,7 @@ curl -H "X-Dev-Email: you@example.com" "http://127.0.0.1:8787/api/…"
 
 ---
 
-## 十三、其他一次性的坑
+## 十四、其他一次性的坑
 
 | 坑 | 說明 |
 |---|---|

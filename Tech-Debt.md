@@ -70,6 +70,7 @@ FSRS 佇列用凌晨 4 點 rollover（`worker/lib/due-window.ts`），heatmap �
 | 2026-07-20 | FSRS 新卡無每日上限 | 逐年 deck 與 `/due` 共用同一套日界與 `remainingNewToday`，避免 Anki 新手雪崩 |
 | 2026-07-20 | 未作答即可讀到全體正確率 | 與選項分布走同一道 gate；無方向性的人數仍開放 |
 | 2026-07-20 | AI 錯誤被吞成空結果 | 記 log、區分 `ai_error` / `ai_empty`、失敗降級重試 |
+| 2026-07-20 | 自動挖空重整就消失 | 關鍵詞本來就存在 D1，缺的是開關狀態；補 `cached_only=1` 還原且不重複計費 |
 | 2026-07-20 | 個人筆記畫記 popup 失效 | effect 依賴從物件識別改成內容雜湊，解掉無限 render 迴圈 |
 | 2026-06 | importer 覆蓋社群升級答案 | `fix(import): never clobber community-revised answers`；加 `db:pull` 鏡像工具 |
 | 2026-06 | error detail 外洩 + CORS 過鬆 | `fix(security): stop error-detail leakage and tighten CORS/headers` |
