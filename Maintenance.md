@@ -28,6 +28,19 @@ node --experimental-strip-types scripts/sync-access.ts   # Access app + policy +
 
 `.env` 需要 `CF_API_TOKEN`、`CF_ACCOUNT_ID`、`PAGES_DOMAIN`、`ADMIN_EMAILS`、`ROSTER_CSV_URL`（範本見 `.env.example`）。部署失敗多半是 API token 缺 scope、zone 不在帳號下、或資源名衝突——讀錯誤訊息，不要跳步。
 
+**兩個部署前必check**：
+
+```bash
+# 1. wrangler 只認 CLOUDFLARE_API_TOKEN，.env 用的是舊名 CF_API_TOKEN
+#    少這行會掛在「Failed to fetch auth token: 400」，看起來像 token 過期
+export CLOUDFLARE_API_TOKEN="$CF_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_ID"
+
+# 2. 部署後確認 Pages 上的是 Production 不是 preview（頂列必須是 Production │ main）
+wrangler pages deployment list --project-name hema-2026 | head -4
+```
+
+第 2 點特別容易在 worktree 裡踩到：`wrangler pages deploy` 從 branch name 推環境，而 worktree 永遠不在 `main` 上。Worker 不看 branch 照樣上線，結果是「新 Worker + 舊前端」，症狀看起來像快取問題。要嘛從主工作區的 `main` 部署，要嘛給 Pages 那步加 `--branch main`。
+
 ## 資料庫
 
 ```bash
@@ -70,8 +83,52 @@ pnpm seed:lecture-notes     # 預設頁面筆記
 |---|---|
 | Prod Worker log | `pnpm tail`（wrangler tail） |
 | Pages log | Dashboard → Pages → 專案 → Functions |
-| 型別檢查 | `pnpm typecheck`（此 repo **沒有測試 runner**，驗證 = typecheck + 手動 smoke） |
+| 單元測試 | `pnpm test`（`node --test`，涵蓋 worker 與前端的**純函式**；整合層無測試，見 [技術債](Tech-Debt) 第 1 項） |
+| 型別檢查 | `pnpm typecheck` |
+| 跨瀏覽器驗證 | 見下節——**改前端一定要跑**，Chromium 過不代表 Safari 過 |
 | 本地 DB 檢視 | `wrangler d1 execute <db> --local --command ...` |
+
+## 跨瀏覽器驗證（改前端必做）
+
+2026-07-29 之前，所有 iOS 使用者的題目頁都是白畫面，而沒有任何一道防線發現——因為驗證一直只跑 Chromium。iOS 強制所有瀏覽器使用 WebKit，所以「在 Chrome 上好好的」完全不構成證據（成因見 [踩過的坑](Gotchas) 十四）。
+
+```bash
+pnpm add -D playwright && pnpm exec playwright install webkit
+```
+
+要點：
+
+- 打**正式建置產物**，不是 dev server。dev 有 React StrictMode 雙掛載，訊號不一樣（會多冒 `Adding different instances of a keyed plugin`，那是 StrictMode 的產物不是根因）。
+- 打 `deploy.sh` 實際產出的那份 `dist`。worktree 與主工作區的 `node_modules` 解析版本可能不同，同一份原始碼會建出不同 bundle。
+- 用 `devices['iPhone 13']`，並監聽 `pageerror`——白屏的特徵是 `document.body.innerText.length === 0` 且有一筆 pageerror。
+
+```js
+const b = await webkit.launch()
+const page = await (await b.newContext(devices['iPhone 13'])).newPage()
+const errs = []
+page.on('pageerror', e => errs.push(e.message))
+await page.goto(`${BASE}/q/113-050`, { waitUntil: 'load' })
+await page.waitForTimeout(3500)
+// 斷言：innerText.length > 0 且 errs.length === 0
+```
+
+本機要同時跑 API：起 `wrangler dev`，再用一支靜態伺服器服務 `dist` 並把 `/api`、`/img` 代理過去（注入 `X-Dev-Email`）。
+
+## 教學影片策展
+
+影片掛在**主題**上不掛題目（`video_topics` ← `tag_topics` ← `question_tags`），所以補 tag 就會自動生效，不必重跑策展。主題白名單在 `scripts/video-topics.json`。
+
+```bash
+python3 scripts/curate-videos.py search              # yt-dlp 搜尋 + 過濾 → 候選（有快取，可中斷續跑）
+python3 scripts/score-batches.py split               # 切批次交給 Claude Code 派 Haiku 評分
+python3 scripts/score-batches.py merge               # 合併評分（需 opencc 做繁體化）
+python3 scripts/curate-videos.py publish --remote    # 每主題取前 8 → 縮圖進 R2 → 寫 D1
+python3 scripts/curate-videos.py refresh --remote    # 只重抓 metadata，下架的標 status='dead'
+```
+
+- 快取在 `scripts/data/`（gitignored）。留著它，重跑或調門檻不必再打一次 YouTube（約 30 分鐘）。
+- `publish` 重跑**不會**復活使用者刪掉的影片（`status` 刻意不在 upsert 的更新欄位裡）。
+- 沒有 YouTube API key，走 yt-dlp。它哪天被 YouTube 反制就會壞，但只影響這支離線腳本，站上資料不受影響。
 
 ## 安全底線（動code前先讀）
 

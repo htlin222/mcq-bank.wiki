@@ -6,10 +6,29 @@
 
 ## 高優先（可能咬人）
 
-### 1. 前端元件層仍無測試
-純函式測試已補齊（2026-07-20：287 個 worker + 79 個前端測試），但**只涵蓋純函式**。React 元件、effect 生命週期、TipTap 整合完全沒有測試，而當天最貴的兩個 bug 正好都在這一層：個人筆記的無限 render 迴圈、自動挖空的 AI 呼叫失敗——**兩者發生時全部測試都是綠的**。
+### 1. 整合層完全沒有驗證：元件、生命週期、瀏覽器引擎
+純函式測試已補齊（2026-07-20：287 個 worker + 79 個前端測試），但**只涵蓋純函式**。React 元件、effect 生命週期、TipTap 整合完全沒有測試，而最貴的三個 bug 全在這一層，**發生時測試都是綠的**：
 
-補的優先順序：`AnnotatableContent`（effect 依賴與 setContent 時機）、`Exam.tsx`（計時器 × tutor mode × 標記三組狀態交錯）。需要引入元件測試框架，目前 repo 沒有。
+| Bug | 日期 | 影響 |
+|---|---|---|
+| 個人筆記無限 render 迴圈 | 2026-07-20 | 畫記 popup 失效、裝置發燙 |
+| 自動挖空 AI 呼叫失敗被吞 | 2026-07-20 | 功能靜默壞掉 |
+| **Safari 題目頁整頁白屏** | 2026-07-29 發現 | **所有 iOS 使用者的題目頁完全不能用**，而且不知道壞了多久 |
+
+第三個揭露了一個更大的缺口：**驗證從來只跑 Chromium**。那個 bug 在 WebKit 上 100% 命中、在 Chromium 上 0%（成因見 [Gotchas](Gotchas) 十四），而 iOS 強制所有瀏覽器使用 WebKit——等於整個 iPhone 族群的題目頁長期是白畫面，卻沒有任何一道防線會發現。
+
+**建議的最小償還**（成本低、涵蓋率高，優先於元件測試）：一支 Playwright WebKit 冒煙測試，對數條關鍵路徑斷言「有內容且無 pageerror」，接進 `pnpm test`：
+
+```js
+const b = await webkit.launch()
+const page = await (await b.newContext(devices['iPhone 13'])).newPage()
+page.on('pageerror', e => errs.push(e.message))
+// 逐條路徑 goto → 斷言 document.body.innerText.length > 0 且 errs 為空
+```
+
+必須打**正式建置產物**（dev server 的 StrictMode 雙掛載會產生不同訊號），且要打 `deploy.sh` 實際產出的那份 `dist`（worktree 建出來的雜湊可能不同，見 [Gotchas](Gotchas) 十八）。
+
+其後才是元件測試，優先順序：`AnnotatableContent`（effect 依賴與 setContent 時機）、`Exam.tsx`（計時器 × tutor mode × 標記三組狀態交錯）。需要引入元件測試框架，目前 repo 沒有。
 
 ### 2. 部署正確性仰賴人工判斷
 CI 的 path gate 讓「同時動到 worker 與 frontend 的推送」兩邊都跳過，**且以 success 收場**。目前靠人記得手動部署。應改成：混合推送時明確 fail，或改為循序部署，不要用綠勾表示「什麼都沒做」。
@@ -72,6 +91,8 @@ FSRS 佇列用凌晨 4 點 rollover（`worker/lib/due-window.ts`），heatmap �
 | 2026-07-20 | AI 錯誤被吞成空結果 | 記 log、區分 `ai_error` / `ai_empty`、失敗降級重試 |
 | 2026-07-20 | 自動挖空重整就消失 | 關鍵詞本來就存在 D1，缺的是開關狀態；補 `cached_only=1` 還原且不重複計費 |
 | 2026-07-20 | 個人筆記畫記 popup 失效 | effect 依賴從物件識別改成內容雜湊，解掉無限 render 迴圈 |
+| 2026-07-29 | Safari 題目頁整頁白屏 | `useEditor` 會先交出已銷毀的 Editor；守衛從 `!editor` 改成 `live(editor)`（同時擋 null 與 `isDestroyed`）。**債本身（無跨引擎驗證）尚未償還**，見上方第 1 項 |
+| 2026-07-29 | 策展快取 995 MB | `_ytdlp()` 出口投影成 11 個會用到的欄位，3.4 MB |
 | 2026-06 | importer 覆蓋社群升級答案 | `fix(import): never clobber community-revised answers`；加 `db:pull` 鏡像工具 |
 | 2026-06 | error detail 外洩 + CORS 過鬆 | `fix(security): stop error-detail leakage and tighten CORS/headers` |
 | 2026-05/06 | 113 K-type 壓平 | 修 importer + 依 docx ground truth 修資料 |
