@@ -2,7 +2,9 @@
 
 真實踩過、花過時間的陷阱。每則：**症狀 → 成因 → 修法**。依代價排序，不寫通則性建議。
 
-大部分來自 2026-07-20 那天 —— 九個功能以平行分支同時開發、合併、上線，再回頭修 bug。密集操作把平時遇不到的坑一次踩滿。
+一至十三、十八來自 2026-07-20 那天 —— 九個功能以平行分支同時開發、合併、上線，再回頭修 bug。密集操作把平時遇不到的坑一次踩滿。
+
+十四至十七來自 2026-07-29 做策展影片功能的那次。其中第十四則（Safari 白屏）**與該功能無關**，是既有的問題被順帶挖出來的 —— 排查過程本身就是那一則的教訓。
 
 ---
 
@@ -215,7 +217,87 @@ curl -H "X-Dev-Email: you@example.com" "http://127.0.0.1:8787/api/…"
 
 ---
 
-## 十四、其他一次性的坑
+## 十四、Safari 白屏：`useEditor` 會先交出一個已銷毀的 editor
+
+**代價最高的一則** —— 它活了不知多久，而且從來沒被回報成「Safari 問題」。
+
+**症狀**：iPhone / iPad / 桌機 Safari 開**任何**題目頁都是整頁全白。Chromium 一切正常。使用者的描述是「進入題目頁會閃退」。
+
+**成因**：`@tiptap/react` 的 `useEditor()` 可能先回一個 **`isDestroyed === true`** 的 Editor，下一次 render 才換成活的。這個中間狀態很難察覺：`editor` 不是 null、`editor.view` 也還在，只有 `editor.view.docView` 已經是 `null`。
+
+`AnnotatableContent` 每個 effect 的守衛都是 `if (!editor) return` —— 只擋 null，於是放行，接著往這個空殼呼叫 `registerPlugin`：
+
+```
+TypeError: null is not an object (evaluating 'this.docView.matchesNode')
+```
+
+關鍵在**這個例外丟在 React 的 commit 階段**。React 18 對 commit 階段的未捕捉例外只有一種處理：卸載整棵樹。所以症狀不是「某個區塊壞掉」，而是 `<div id="root">` 被清空。
+
+```mermaid
+sequenceDiagram
+    participant R as React commit
+    participant H as useEditor
+    participant A as AnnotatableContent effect
+    participant P as ProseMirror view
+    H-->>A: editor（isDestroyed = true）
+    A->>A: if (!editor) return —— 不是 null，放行
+    A->>P: registerPlugin → view.updateState()
+    P--xA: this.docView 是 null → TypeError
+    Note over R: commit 階段的未捕捉例外
+    R->>R: 卸載整棵樹 → 整頁白屏
+```
+
+會不會命中、命中多久，取決於 JS 引擎排程微任務與 React 排程 passive effect 的相對順序 —— **WebKit 穩定命中，Chromium 量不到**。而 iOS 強制所有瀏覽器使用 WebKit，所以「只有手機壞」，換 Chrome 也一樣。
+
+**修法**：守衛要同時擋 null 與已銷毀，寫成 type predicate 讓 TypeScript 也收窄：
+
+```ts
+function live(editor: Editor | null): editor is Editor {
+  return !!editor && !editor.isDestroyed;
+}
+```
+
+不需要重試、不需要 `setTimeout`、更不該用 error boundary 蓋住 —— effect 的 deps 含 `editor`，第二次 render 帶著活的實例會再跑一次同一個 effect，該做的事那時候會完成（實測第二次 `destroyed: false` 且註冊成功，自動挖空沒有被關掉）。非同步回呼（`reconcileHighlight().then()`）要**進去後再檢查一次**，守衛只擋得住進入時。
+
+**推論**：這條之所以能活這麼久，是因為驗證一直只跑 Chromium。UI 改動要驗，就用 `playwright` 的 `webkit` + `devices['iPhone 13']` 打**正式建置產物** —— dev server 有 StrictMode 雙掛載，訊號不一樣（會多冒一個 `Adding different instances of a keyed plugin`，那是 StrictMode 的產物，不是根因）。呼應第十三條：測試全綠不代表功能會動，而「只在一個引擎上綠」更不代表。
+
+---
+
+## 十五、靜默失敗會偽裝成別的問題
+
+**症狀**：影片策展跑完，93 個主題有 28 個一支影片都不剩。看起來像年限門檻設太嚴 —— 於是去調門檻，調完更糟（去重影片從 195 支掉到 138 支）。
+
+**成因**：當時是「flat 搜尋 → 逐支 `yt-dlp <url> --dump-json` 補 `upload_date`」。每支影片開一個 process、4 併發，YouTube 直接節流，**82% 的補抓回空**（837 支只成功 148 支）。而 `_ytdlp()` 對失敗一律回空 list，所以每一支都只是「沒有 metadata」→ 被過濾掉 → 症狀完全長得像門檻問題。
+
+**修法**：改用非 flat 的 `yt-dlp "ytsearch20:<query>"` —— 同一個 process 內解析 20 支，約 1 秒/支，`upload_date` / `description` / `availability` 一次到位，而且不觸發節流。去重影片 138 → **745**，空主題 28 → **0**。
+
+**推論**：「回空」與「失敗」走同一條路徑而不可分辨時，診斷一定會走錯方向。批次抓外部資料時要把失敗率印出來 —— 這次是量了快取才發現 82% 是空的，在那之前已經憑猜測改了一輪門檻。與第五條同一個病：把錯誤吞成空結果。
+
+---
+
+## 十六、把偏好寫成硬牆，整類資料會消失
+
+**症狀**：治療類的主題全部空的（`anticoagulation` 12 支候選 → 0 支存活）。
+
+**成因**：影片年限被設計成硬過濾 —— 治療類 5 年、機轉類 12 年。但 YouTube 上的醫學教學影片絕大多數比 5 年老，硬牆等於把整類主題刪掉。當初挑這個數字時沒有先看資料分佈。
+
+**修法**：改成兩段 —— 先收偏好年限內的，不足 5 支才依觀看數從較舊的池子回填，到硬上限（治療 10 年 / 機轉 18 年）為止。卡片上顯示上傳年份，新舊由讀者自己判斷。
+
+**推論**：品質門檻在資料分佈未知時，先做成排序權重或回填規則，不要做成硬過濾。硬過濾的失敗是靜默的：你只看得到空清單，看不到「被刷掉的其實只差一點點」。
+
+---
+
+## 十七、快取要存「你要的形狀」，不是「你收到的形狀」
+
+**症狀**：`scripts/data/` 長到 **995 MB**，而且每次跑 search 都要 parse 一個 942 MB 的 JSON。
+
+**成因**：快取直接寫 `yt-dlp --dump-json` 的原始輸出。單支約 600 KB，其中 `automatic_captions` 一項就佔 500 KB、`formats` 再 70 KB —— 全都用不到。
+
+**修法**：在 `_ytdlp()` 出口就投影成 11 個真正會讀的欄位（`scripts/curate-videos.py` 的 `slim()`）。同一份資料 **3.4 MB**，重跑候選數完全一致（815 支 / 去重 745 支）。
+
+---
+
+## 十八、其他一次性的坑
 
 | 坑 | 說明 |
 |---|---|
@@ -227,6 +309,11 @@ curl -H "X-Dev-Email: you@example.com" "http://127.0.0.1:8787/api/…"
 | D1 的 `EXISTS()` 回 0/1 | 不是 boolean，TypeScript 型別要放寬，否則編不過 |
 | LSP 診斷可能是殘影 | 平行 worktree 被刪除後，編輯器仍會報大量「找不到模組」。以實際 `tsc --noEmit` / `pnpm build` 為準 |
 | 新依賴後 build 假失敗 | 合併帶進新套件（如 `vite-plugin-pwa`）後，主工作區沒跑 `pnpm install` 會型別失敗，不是程式碼問題 |
+| `.env` 用舊名 `CF_API_TOKEN` | `deploy.sh` 掛在 `Failed to fetch auth token: 400`。不是 token 過期 —— wrangler 只認 `CLOUDFLARE_API_TOKEN`，要 `export CLOUDFLARE_API_TOKEN="$CF_API_TOKEN"` |
+| worktree 建出的 bundle 雜湊不同 | worktree 與主工作區的 `node_modules` 解析版本可能不同，同一份原始碼會建出不同檔名。要驗證上線行為，就驗 `deploy.sh` 實際產出的那份 `dist` |
+| `wrangler r2 object put --local` 併發 | 多個 wrangler process 同時寫本機 R2 會撞 workerd 的 SQLite 鎖（`database is locked`）。只有 `--remote` 能平行 |
+| Pages 跨部署資產仍在 | 舊部署的 hashed asset 在新部署後仍回 200。所以白屏不會是「舊 shell 抓不到新 chunk」—— 這條可以用來快速排除 stale shell 假設 |
+| worktree 部署到 preview | `wrangler pages deploy` 從 branch name 推環境，worktree 永遠不在 `main` 上。結果是「新 Worker + 舊前端」，看起來像快取問題。用 `wrangler pages deployment list` 確認頂列是 `Production │ main` |
 
 ---
 

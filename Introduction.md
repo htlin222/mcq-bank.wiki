@@ -9,7 +9,7 @@
 1. **複習模式** — 一次一題、立即看答案、wiki 式共筆詳解（TipTap rich text + 圖片）、threaded 討論串與 @mention 通知。
 2. **全真作答** — 整年 100 題循序作答、計時、成績統計與錯題回顧。
 
-另外還有：**複習班講義**（EmbedPDF 線上閱讀器，個人 highlight / 便利貼 / 頁面錨定筆記、全文搜尋）、**答案挑戰**（社群對官方答案提出異議、投票升級）、**FSRS 間隔複習**、活動 heatmap、`/mcq` Claude Code skill（成員在終端機直接查題）。
+另外還有：**複習班講義**（EmbedPDF 線上閱讀器，個人 highlight / 便利貼 / 頁面錨定筆記、全文搜尋）、**教科書引用**（選字直接問 Wintrobe）、**答案挑戰**（社群對官方答案提出異議、投票升級）、**FSRS 間隔複習**、**聊天大廳**（Durable Object + WebSocket）、**Telegram 出題機器人**（每日推題、綁定、測驗）、**教學影片**（依主題策展的 YouTube 清單，見 [踩過的坑](Gotchas) 十五～十七）、活動 heatmap、`/mcq` Claude Code skill（成員在終端機直接查題）。
 
 ## 系統架構
 
@@ -29,7 +29,7 @@ Cloudflare Access (Zero Trust)
 |---|---|
 | 前端 | React 18 + Vite + TypeScript + TailwindCSS + TipTap |
 | 後端 | Cloudflare Workers + Hono |
-| 資料庫 | Cloudflare D1（SQLite，17 個 migrations） |
+| 資料庫 | Cloudflare D1（SQLite，35 個 migrations） |
 | 物件儲存 | Cloudflare R2（圖片、講義 PDF，經 Worker proxy） |
 | 認證 | Cloudflare Access（Zero Trust，無密碼） |
 | AI | Cloudflare Workers AI（免費額度內的輔助功能） |
