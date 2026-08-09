@@ -16,6 +16,7 @@
 | [開發計畫 Plan](Plan) | 進行中 / 已完成的工作項目與設計文件索引 |
 | [踩過的坑 Gotchas](Gotchas) | 真實踩過的陷阱：症狀 → 成因 → 修法 |
 | [技術債 Tech Debt](Tech-Debt) | 已知的債務清單、風險與償還建議 |
+| [無伺服器的代價 Serverless-Tradeoffs](Serverless-Tradeoffs) | Access + Worker 相對於「一個 Docker 吃全部」的六種代價與對策 |
 
 ## 快速指令備忘
 

@@ -8,6 +8,7 @@
 - [開發計畫](Plan)
 - [踩過的坑](Gotchas)
 - [技術債](Tech-Debt)
+- [無伺服器的代價](Serverless-Tradeoffs)
 - [Head First 架構觀](Head-First-Software-Architecture)
 
 ---

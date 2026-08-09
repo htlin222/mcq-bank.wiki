@@ -474,5 +474,6 @@ function live(editor: Editor | null): editor is Editor {
 ## 相關頁面
 
 - [技術債 Tech-Debt](Tech-Debt) —— 已知但暫時不還的債
+- [無伺服器的代價](Serverless-Tradeoffs) —— 第一、七至十二則的共同成因，以及對策
 - [Head First 架構觀](Head-First-Software-Architecture) —— 這些坑對應的架構決策
 - [維運手冊 Maintenance](Maintenance) —— 部署與除錯指令
