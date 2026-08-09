@@ -26,7 +26,7 @@ page.on('pageerror', e => errs.push(e.message))
 // 逐條路徑 goto → 斷言 document.body.innerText.length > 0 且 errs 為空
 ```
 
-必須打**正式建置產物**（dev server 的 StrictMode 雙掛載會產生不同訊號），且要打 `deploy.sh` 實際產出的那份 `dist`（worktree 建出來的雜湊可能不同，見 [Gotchas](Gotchas) 十八）。
+必須打**正式建置產物**（dev server 的 StrictMode 雙掛載會產生不同訊號），且要打 `deploy.sh` 實際產出的那份 `dist`（worktree 建出來的雜湊可能不同，見 [Gotchas](Gotchas) 二十六）。
 
 其後才是元件測試，優先順序：`AnnotatableContent`（effect 依賴與 setContent 時機）、`Exam.tsx`（計時器 × tutor mode × 標記三組狀態交錯）。需要引入元件測試框架，目前 repo 沒有。
 
@@ -79,6 +79,13 @@ FSRS 佇列用凌晨 4 點 rollover（`worker/lib/due-window.ts`），heatmap �
 ### 16. 通知無即時推播
 @mention 通知靠下次載頁時拉 badge。設計上「夠用就好」，但若成員反映錯過討論，再評估 polling 或 SSE（注意 Workers 免費額度）。
 
+### 17. 電子紙底色用的是症狀修法，根因未查明
+BOOX 的 NeoBrowser 會在沒有不透明背景的 `<button>` 底下畫一塊底色。四個假設（tap-highlight、UA focus ring、原生控制項繪製、`accent-color` / `color-scheme`）都在實機上被逐一否證，最後採用的是**複製已知有效的條件** —— 給每顆按鈕不透明白底（詳見 [Gotchas](Gotchas) 十八）。
+
+**風險是有界的**：修法不依賴任何關於成因的假設，所以就算根因是別的，它照樣有效；`einkIsolation.test.ts` 與「亮模式不受 e-ink 干擾」兩支測試守著它不外漏。**但它也可能在別的元素上重演** —— 今天只有 `<button>` 被觀察到，`<summary>`、`<input>`、`<select>` 沒有逐一驗過。
+
+**償還**：拿到那台裝置（或同款 WebView）能連遠端偵錯時，用 DevTools 的 Layers/Paint profiler 直接看那塊底色屬於哪一層。在那之前不值得再燒回合猜 —— 四輪已經證明，隔著一層轉述查不出來。
+
 ## 償還紀錄
 
 | 日期 | 債 | 修法 |
@@ -91,6 +98,12 @@ FSRS 佇列用凌晨 4 點 rollover（`worker/lib/due-window.ts`），heatmap �
 | 2026-07-20 | AI 錯誤被吞成空結果 | 記 log、區分 `ai_error` / `ai_empty`、失敗降級重試 |
 | 2026-07-20 | 自動挖空重整就消失 | 關鍵詞本來就存在 D1，缺的是開關狀態；補 `cached_only=1` 還原且不重複計費 |
 | 2026-07-20 | 個人筆記畫記 popup 失效 | effect 依賴從物件識別改成內容雜湊，解掉無限 render 迴圈 |
+| 2026-08-09 | 作答紀錄來回切換就遺失 | 覆蓋來自**離開時**鄰居頁的閒置預抓，不是回來時的重抓；`preserveLocalAnswer()` 掛在 `questionCache` 的 fetcher（三條重抓路徑的唯一交會點）。成因見 [Gotchas](Gotchas) 二十一 |
+| 2026-08-09 | 亮/暗主題沒有東西擋住 e-ink 覆寫外漏 | 兩層守門：靜態掃 `styles.css` 每條選擇器都帶 `.eink`；瀏覽器裡斷言含 `eink` 的規則一條都沒命中，且**走切換路徑**（繞一圈回亮模式）。兩層都確認過會紅 |
+| 2026-08-09 | e2e 以牆上時鐘為門檻，在 CI 上紅 | 改成斷言「有沒有再打一次網路」與「POST 有沒有 Resource Timing 條目」。見 [Gotchas](Gotchas) 二十二 |
+| 2026-08-08 | 電子紙下 BOOX 的按鈕底色 | 複製「已知有效的條件」給每顆按鈕不透明白底。**根因未查明**，見上方第 17 項 |
+| 2026-08-07 | 弱點地圖在索引未回填時整頁空白 | 加 `question_tags → tag_topics` 的確定性保底分群，語意分群仍優先 |
+| 2026-08-06 | `deploy.sh` 每次都誤報 R2/Vectorize 失敗 | 改問存在性（`r2 bucket info` / `vectorize get` 回 0/1），不解析 CLI 的人類可讀輸出 |
 | 2026-07-29 | Safari 題目頁整頁白屏 | `useEditor` 會先交出已銷毀的 Editor；守衛從 `!editor` 改成 `live(editor)`（同時擋 null 與 `isDestroyed`）。**債本身（無跨引擎驗證）尚未償還**，見上方第 1 項 |
 | 2026-07-29 | 策展快取 995 MB | `_ytdlp()` 出口投影成 11 個會用到的欄位，3.4 MB |
 | 2026-06 | importer 覆蓋社群升級答案 | `fix(import): never clobber community-revised answers`；加 `db:pull` 鏡像工具 |
