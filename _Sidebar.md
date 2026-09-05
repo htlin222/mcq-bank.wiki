@@ -2,6 +2,7 @@
 
 - [首頁](Home)
 - [簡介](Introduction)
+- [畫面導覽](Screenshots)
 - [維運手冊](Maintenance)
 - [答案審計方法論](Answer-Audit)
 - [路線圖](Roadmap)
@@ -15,3 +16,5 @@
 
 - [Repo](https://github.com/htlin222/mcq-bank)
 - [正式站](https://hema-2026.hsiehting.com)
+- [介紹頁](https://htlin222.github.io/mcq-bank/)
+- [使用手冊](https://htlin222.github.io/mcq-bank/manual.html)

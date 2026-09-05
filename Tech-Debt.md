@@ -30,8 +30,10 @@ page.on('pageerror', e => errs.push(e.message))
 
 其後才是元件測試，優先順序：`AnnotatableContent`（effect 依賴與 setContent 時機）、`Exam.tsx`（計時器 × tutor mode × 標記三組狀態交錯）。需要引入元件測試框架，目前 repo 沒有。
 
-### 2. 部署正確性仰賴人工判斷
-CI 的 path gate 讓「同時動到 worker 與 frontend 的推送」兩邊都跳過，**且以 success 收場**。目前靠人記得手動部署。應改成：混合推送時明確 fail，或改為循序部署，不要用綠勾表示「什麼都沒做」。
+**現況（2026-09）**：最小償還已做 —— `frontend/e2e/` 有 WebKit 冒煙測試 + 47 支功能 e2e（打正式建置 + fixture 伺服器，`pnpm test:webkit`，並以 `E2E_REQUIRE=1` 擋住 Pages 部署）。還沒還的是**元件單元測試**那一半；這一項因此降為中優先，但留在這裡是因為 e2e 只驗「整棵樹活著」，effect 依賴這種錯它抓不到。
+
+### 2. 部署正確性仰賴人工判斷 —— 已償還（2026-08）
+舊的 path gate 讓「同時動到 worker 與 frontend 的推送」兩邊都跳過，**且以 success 收場**。現在兩支 workflow 併成一支，判準抽到 `scripts/lib/classify-deploy.sh`（有測試）改成 denylist；需要人工的三種檔案（`migrations/**`、`wrangler.example.toml`、`config.example.toml`）直接讓 job 紅。兩邊都有部署後驗證（Pages 比 bundle 檔名、Worker 打 `/api/me` 要 401 + JSON）。見償還紀錄。
 
 ### 3. K-type（組合題）資料品質
 早期 importer 把 K 型題選項壓平，`years/*/batches` 內的原始資料受影響。113 已修復，但**只有 110/111/113 有 docx ground truth**；其餘年份無從機器核對，只能靠成員讀到怪題時回報（challenge 機制承接）。
@@ -90,6 +92,10 @@ BOOX 的 NeoBrowser 會在沒有不透明背景的 `<button>` 底下畫一塊底
 
 | 日期 | 債 | 修法 |
 |---|---|---|
+| 2026-08-27 | 部署 path gate 以 success 收場 | 一支 workflow + `classify-deploy.sh` denylist；需要人工就紅；部署後驗證 |
+| 2026-08-27 | D1 bind 位置錯位無聲 | `worker/lib/bind-order.ts` 掃 `user_email = ?` / `session_id = ?` 的綁定名稱；見 [Gotchas](Gotchas) 二十八 |
+| 2026-08-27 | 圖片快取從 PWA 上線起就是空轉 | 圖片自己一支 `isCacheableImageResponse`，Access 302 防線共用；見 [Gotchas](Gotchas) 二十九 |
+| 2026-07-29 起 | 整合層零驗證（第 1 項的最小償還） | WebKit 冒煙 + 47 支 Playwright e2e，打正式建置 + fixture 伺服器 |
 | 2026-07-20 | 完全沒有自動化測試 | 九功能開發全程 TDD；純函式一律先抽出再測。287 worker + 79 frontend |
 | 2026-07-20 | 使用者可控的 `IN (?)` 無上限 | `worker/lib/sql-params.ts` 集中 `chunkParams` / `parseTagList`；成因見 [Gotchas](Gotchas) |
 | 2026-07-20 | `/heatmap` 嚴重低估活動量 | 原本數 `review_progress.last_seen_at`（每題一列、會被覆寫），一天做 10 題只算 1 次；改數 `attempts` |
